@@ -1499,7 +1499,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // ---- wallpaper-only home ---------------------------------------------------------------------
 
-    /** True while Home shows only the wallpaper; OK brings the apps, Back hides them. */
+    /** True while Home shows only the wallpaper; OK or an arrow brings the apps, Back hides them. */
     private boolean appsHidden = true;
 
     private static final int[] HOME_UI = {
@@ -1527,12 +1527,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) setAppsHidden(false);
-                return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
             case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) setAppsHidden(false);
+                return true;
             case KeyEvent.KEYCODE_BACK:
             case KeyEvent.KEYCODE_ESCAPE:
             case KeyEvent.KEYCODE_MENU:
