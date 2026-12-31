@@ -530,6 +530,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         coocaaSources = cfg.coocaaSources;
 
         root = findViewById(R.id.root);
+        root.post(() -> setAppsHidden(appsHidden));
         root.setBackgroundColor(cfg.backgroundColor);
         // root fills the window with an opaque colour (Config keeps background_color opaque), so the window's own
         // black under it is a second full-screen fill on every frame for nothing. The starting window still uses
@@ -1106,6 +1107,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (openLibraryIfAsked(intent)) return;
         if (openInputsIfAsked(intent)) return;
         if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME)) return;
+        setAppsHidden(true);
         if (gameDay != null && !stopped) gameDay.read();
         grid.scrollToPosition(0);
         lastFocused = 0;
@@ -1384,6 +1386,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onStop() {
         super.onStop();
+        setAppsHidden(true);
         started = false;
         unregisterReceiver(timeReceiver);
         clockRefresh.stop();
@@ -1494,6 +1497,51 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return false;
     }
 
+    // ---- wallpaper-only home ---------------------------------------------------------------------
+
+    /** True while Home shows only the wallpaper; OK brings the apps, Back hides them. */
+    private boolean appsHidden = true;
+
+    private static final int[] HOME_UI = {
+            R.id.grid, R.id.glass, R.id.ambient, R.id.hero, R.id.heroArt, R.id.heroScrim,
+            R.id.heroName, R.id.heroMeta, R.id.heroDots,
+            R.id.topButtons, R.id.leftBlock, R.id.greeting, R.id.racePanel, R.id.stats,
+            R.id.lunarDate, R.id.shamsiDate};
+
+    private void setAppsHidden(boolean hidden) {
+        appsHidden = hidden;
+        for (int id : HOME_UI) {
+            View view = findViewById(id);
+            if (view == null) continue;
+            // Transition alpha is separate from alpha and visibility, so the launcher's own
+            // animations and updates cannot bring a hidden view back.
+            if (Build.VERSION.SDK_INT >= 29) view.setTransitionAlpha(hidden ? 0f : 1f);
+            else view.setAlpha(hidden ? 0f : 1f);
+        }
+    }
+
+    /** While hidden, keys must not reach the invisible tiles. */
+    private boolean handleHiddenApps(KeyEvent event) {
+        if (!appsHidden) return false;
+        switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) setAppsHidden(false);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_BACK:
+            case KeyEvent.KEYCODE_ESCAPE:
+            case KeyEvent.KEYCODE_MENU:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     // ---- reorder ---------------------------------------------------------------------------------
 
     /** Blue the glass turns while reorder mode is on. */
@@ -1517,6 +1565,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (resumed && event.getKeyCode() >= 1000 && RemoteKeys.handle(this, event, homeAppKeys.get(event.getKeyCode()),
                 homeHoldAppKeys.get(event.getKeyCode()))) return true;
         if (handleSettingsKey(event)) return true;
+        if (handleHiddenApps(event)) return true;
         if (holdOk(event)) return true;
         if (tileMenuEnabled && !reordering && openPopup == null && cardPrompt == null
                 && event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
@@ -1847,6 +1896,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        // Apps on screen: Back hides them again, leaving only the wallpaper.
+        if (!appsHidden) {
+            setAppsHidden(true);
+            return;
+        }
         // Home screen: Back goes nowhere, unless back_opens_clock is on.
         if (backOpensClock) startActivity(new Intent(this, ClockActivity.class));
     }
