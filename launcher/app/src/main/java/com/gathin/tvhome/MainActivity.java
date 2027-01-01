@@ -1502,6 +1502,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** True while Home shows only the wallpaper; OK or an arrow brings the apps, Back hides them. */
     private boolean appsHidden = true;
 
+    /** Apps go away again after this long without a remote key. */
+    private static final long AUTO_HIDE_MS = 15_000L;
+
+    private final Runnable autoHideApps = new Runnable() {
+        @Override
+        public void run() {
+            // A menu, prompt or reorder session is in use: check again later.
+            if (reordering || openPopup != null || cardPrompt != null) restartAutoHide();
+            else setAppsHidden(true);
+        }
+    };
+
+    private void restartAutoHide() {
+        root.removeCallbacks(autoHideApps);
+        if (!appsHidden) root.postDelayed(autoHideApps, AUTO_HIDE_MS);
+    }
+
     private static final int[] HOME_UI = {
             R.id.grid, R.id.glass, R.id.ambient, R.id.hero, R.id.heroArt, R.id.heroScrim,
             R.id.heroName, R.id.heroMeta, R.id.heroDots,
@@ -1510,6 +1527,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void setAppsHidden(boolean hidden) {
         appsHidden = hidden;
+        restartAutoHide();
         for (int id : HOME_UI) {
             View view = findViewById(id);
             if (view == null) continue;
@@ -1566,6 +1584,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 homeHoldAppKeys.get(event.getKeyCode()))) return true;
         if (handleSettingsKey(event)) return true;
         if (handleHiddenApps(event)) return true;
+        restartAutoHide();   // every key while the apps are on screen starts the countdown again
         if (holdOk(event)) return true;
         if (tileMenuEnabled && !reordering && openPopup == null && cardPrompt == null
                 && event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
